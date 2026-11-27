@@ -14,17 +14,17 @@ This Terraform module wraps the [Cato vSocket GCP HA module](https://github.com/
 
 ## Module source
 
-This wrapper pins the base HA module to the commit that uses provider-managed secondary assignment. The pinned commit must be published to the base module repository before a standard `terraform init` can fetch it. Use a provider release containing [single-step vSocket HA creation](https://github.com/catonetworks/terraform-provider-cato/commit/bc9dd0d). Until then, use a local build of that provider commit for testing.
+This wrapper pins the base HA module to the commit that uses provider-managed secondary assignment. The pinned commit must be available in the base module repository for `terraform init` to fetch it. The wrapper requires the Cato provider `>= 2.1.0, < 3.0.0` with [single-step vSocket HA creation](https://github.com/catonetworks/terraform-provider-cato/tree/codex/vsocket-ha-single-step). Until a release ships that feature, use a local build of the provider branch for testing.
 
 ## Usage
 
 Use this module instead of the vSocket HA module when you want NCC and SASE (client internet only via vSocket). Pass the same variables you would to the vSocket HA module, plus NCC-specific ones.
 
-By default, deployments are **HA** (`ha = true`). To deploy a **non-HA** single vSocket, set `ha = false` and omit secondary IP/zone inputs.
+By default, deployments are **HA** (`ha = true`). To deploy a single vSocket, set `ha = false` and omit secondary IP and zone inputs. The base module blocks changes to `ha` for an existing site in either direction. Deploy a separate site with the desired topology to switch modes.
 
-On new HA sites, enabling both `enable_cloud_router` and `enable_bgp` enables the Cato setting through the base module. The wrapper configures peering on both sides. If `cloud_router_bgp_interface_ip_secondary` is omitted, both the redundant Cloud Router interface and its Cato peer use host 11 of the LAN subnet. Supply an explicit unused address if host 11 is unavailable. The registered HA vSockets must run [Socket v27 or later](https://knowledge.catonetworks.com/docs/product-updates-october-19-2026).
+On new HA sites with provider-managed serial assignment, enabling both `enable_cloud_router` and `enable_bgp` also enables Cloud Router peering in Cato through the base module. The wrapper configures primary peering on both sides by default. For HA, set `cloud_router_bgp_interface_ip_secondary` to an unused LAN address to enable secondary vSocket peering. When the input is omitted, the redundant Google Cloud Router interface uses host 11 of the LAN subnet and only the primary vSocket peers. The registered HA vSockets must run [Socket v27 or later](https://knowledge.catonetworks.com/docs/product-updates-october-19-2026).
 
-For an existing HA site with both serials already assigned, set `assign_secondary_on_create = false` and preserve its existing LAN and load balancer addresses. If the existing setup uses BGP, the site must already have the required Cloud Router mode configured in Cato. Review Terraform's plan before applying. Turning on provider-managed assignment for an existing site requires site replacement, and the redundant interface change can affect existing BGP sessions.
+When upgrading an MVP HA deployment with both serials already assigned, keep `ha = true`, set `assign_secondary_on_create = false`, and preserve the existing LAN and load balancer addresses. If the existing setup uses BGP, the site must already have the required Cloud Router mode configured in Cato. Keep `assign_secondary_on_create = true` for sites created with provider-managed assignment. Review the plan before applying, since changes to the redundant interface can affect existing BGP sessions.
 
 
 ### Example (aligned with `vsocket-ha-ncc-router-bgp`)
@@ -250,7 +250,7 @@ This eliminates the NCC route priority concern (no competing VPC spoke routes be
 | Name | Description | Default |
 |------|-------------|---------|
 | `enable_cloud_router` | Create a Cloud Router in the LAN VPC. | `false` |
-| `ha` | Deploy in HA mode (`true`) or non-HA single vSocket (`false`). | `true` |
+| `ha` | Choose HA (`true`) or single vSocket (`false`) at site creation. | `true` |
 | `assign_secondary_on_create` | Assign the secondary in the Cato site create call. Set false to reuse an existing assignment. | `true` |
 | `cloud_router_name` | Name of the Cloud Router. | `"{site_name}-lan-router"` |
 | `cloud_router_asn` | Cloud Router BGP ASN. | `64520` |
@@ -258,12 +258,11 @@ This eliminates the NCC route priority concern (no competing VPC spoke routes be
 | `enable_bgp` | Enable BGP peering with vSocket via Router Appliance. Requires `enable_cloud_router`. | `false` |
 | `cato_bgp_asn` | Cato vSocket BGP ASN. | `64515` |
 | `cloud_router_bgp_interface_ip_primary` | Cloud Router primary BGP interface IP (in LAN subnet). | — |
-| `cloud_router_bgp_interface_ip_secondary` | Redundant Cloud Router BGP interface IP. When omitted, defaults to host 11 of the LAN subnet. | `null` |
+| `cloud_router_bgp_interface_ip_secondary` | Redundant Cloud Router interface IP. An explicit value enables secondary vSocket peering in HA. When omitted, the interface uses host 11 of the LAN subnet. | `null` |
 | `advertised_route_priority` | BGP route priority (lower = preferred). Secondary uses +100. | `100` |
 | `create_bgp_firewall_rule` | Create a firewall rule for BGP traffic. | `true` |
 
-When `enable_cloud_router` and `enable_bgp` are both enabled, the wrapper
-automatically applies the Cato `updateHa` setting before the vSockets boot.
+For new HA sites with provider-managed serial assignment and both Cloud Router and BGP enabled, the Cato provider applies the `updateHa` setting before the vSockets boot.
 
 ## Cato BGP peer variables
 

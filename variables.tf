@@ -96,7 +96,7 @@ variable "secondary_zone" {
 }
 
 variable "ha" {
-  description = "Deploy vSocket in HA mode (primary+secondary). Set to false for non-HA (single vSocket)."
+  description = "Choose HA (primary and secondary) or single vSocket at site creation. Keep this value fixed for an existing site."
   type        = bool
   default     = true
 }
@@ -398,7 +398,7 @@ variable "cloud_router_bgp_interface_ip_primary" {
 }
 
 variable "cloud_router_bgp_interface_ip_secondary" {
-  description = "Private IP for the Cloud Router secondary (redundant) BGP interface. Must be in the LAN subnet. When set, enables HA BGP peering with both vSocket VMs."
+  description = "Available LAN IP for the redundant Cloud Router interface. Defaults to host 11. An explicit value enables peering with the secondary vSocket when HA and BGP are enabled."
   type        = string
   default     = null
 }
