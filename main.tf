@@ -3,7 +3,7 @@
 # ------------------------------------------------------------------------------
 module "vsocket_gcp_ha" {
   # Terraform requires module sources to be literal values.
-  source = "git::https://github.com/catonetworks/terraform-cato-vsocket-gcp-ha.git?ref=gcp_ncc_mvp"
+  source = "git::https://github.com/catonetworks/terraform-cato-vsocket-gcp-ha.git?ref=99fb6e32ded97380065800ea34bffeb41b44afae"
 
   token      = var.token
   account_id = var.account_id
@@ -18,7 +18,8 @@ module "vsocket_gcp_ha" {
   primary_zone               = var.primary_zone
   secondary_zone             = var.secondary_zone
   ha                         = var.ha
-  configure_cloud_router_bgp = var.enable_cloud_router && var.enable_bgp
+  assign_secondary_on_create = var.assign_secondary_on_create
+  configure_cloud_router_bgp = var.ha && var.assign_secondary_on_create && var.enable_cloud_router && var.enable_bgp
 
   vpc_mgmt_name = var.vpc_mgmt_name
   vpc_wan_name  = var.vpc_wan_name
@@ -221,13 +222,12 @@ resource "google_network_connectivity_spoke" "router_appliance" {
 resource "google_compute_router_interface" "primary" {
   count = var.enable_cloud_router && var.enable_bgp ? 1 : 0
 
-  name                = "${local.cloud_router_name}-primary"
-  router              = google_compute_router.lan_router[0].name
-  region              = var.region
-  project             = local.security_project_id
-  subnetwork          = local.lan_subnet_self_link
-  private_ip_address  = var.cloud_router_bgp_interface_ip_primary
-  redundant_interface = local.enable_redundant_router_interface ? google_compute_router_interface.secondary[0].name : null
+  name               = "${local.cloud_router_name}-primary"
+  router             = google_compute_router.lan_router[0].name
+  region             = var.region
+  project            = local.security_project_id
+  subnetwork         = local.lan_subnet_self_link
+  private_ip_address = var.cloud_router_bgp_interface_ip_primary
 
   depends_on = [google_network_connectivity_spoke.router_appliance]
 }
@@ -258,12 +258,13 @@ resource "google_compute_router_peer" "primary" {
 resource "google_compute_router_interface" "secondary" {
   count = local.enable_redundant_router_interface ? 1 : 0
 
-  name               = "${local.cloud_router_name}-secondary"
-  router             = google_compute_router.lan_router[0].name
-  region             = var.region
-  project            = local.security_project_id
-  subnetwork         = local.lan_subnet_self_link
-  private_ip_address = local.cloud_router_bgp_interface_ip_secondary_effective
+  name                = "${local.cloud_router_name}-secondary"
+  router              = google_compute_router.lan_router[0].name
+  region              = var.region
+  project             = local.security_project_id
+  subnetwork          = local.lan_subnet_self_link
+  private_ip_address  = local.cloud_router_bgp_interface_ip_secondary_effective
+  redundant_interface = google_compute_router_interface.primary[0].name
 
   depends_on = [google_network_connectivity_spoke.router_appliance]
 }
@@ -342,7 +343,7 @@ resource "cato_bgp_peer" "secondary" {
   name           = "${local.cloud_router_name}-secondary"
   cato_asn       = var.cato_bgp_asn
   peer_asn       = var.cloud_router_asn
-  peer_ip        = var.cloud_router_bgp_interface_ip_secondary
+  peer_ip        = local.cloud_router_bgp_interface_ip_secondary_effective
   metric         = var.cato_bgp_peer_metric
   md5_auth_key   = ""
   default_action = var.cato_bgp_peer_default_action

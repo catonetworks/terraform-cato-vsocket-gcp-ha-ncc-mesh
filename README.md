@@ -14,9 +14,7 @@ This Terraform module wraps the [Cato vSocket GCP HA module](https://github.com/
 
 ## Module source
 
-The vSocket HA module is loaded from the public GitHub `gcp_ncc_mvp` branch.
-Terraform module sources must be literal values and cannot be selected through
-an input variable.
+This wrapper pins the base HA module to the commit that uses provider-managed secondary assignment. The pinned commit must be published to the base module repository before a standard `terraform init` can fetch it. Use a provider release containing [single-step vSocket HA creation](https://github.com/catonetworks/terraform-provider-cato/commit/bc9dd0d). Until then, use a local build of that provider commit for testing.
 
 ## Usage
 
@@ -24,11 +22,16 @@ Use this module instead of the vSocket HA module when you want NCC and SASE (cli
 
 By default, deployments are **HA** (`ha = true`). To deploy a **non-HA** single vSocket, set `ha = false` and omit secondary IP/zone inputs.
 
+On new HA sites, enabling both `enable_cloud_router` and `enable_bgp` enables the Cato setting through the base module. The wrapper configures peering on both sides. If `cloud_router_bgp_interface_ip_secondary` is omitted, both the redundant Cloud Router interface and its Cato peer use host 11 of the LAN subnet. Supply an explicit unused address if host 11 is unavailable. The registered HA vSockets must run [Socket v27 or later](https://knowledge.catonetworks.com/docs/product-updates-october-19-2026).
+
+For an existing HA site with both serials already assigned, set `assign_secondary_on_create = false` and preserve its existing LAN and load balancer addresses. If the existing setup uses BGP, the site must already have the required Cloud Router mode configured in Cato. Review Terraform's plan before applying. Turning on provider-managed assignment for an existing site requires site replacement, and the redundant interface change can affect existing BGP sessions.
+
+
 ### Example (aligned with `vsocket-ha-ncc-router-bgp`)
 
 ```hcl
 module "vsocket_gcp_ha_ncc" {
-  source = "../../../../../terraform-cato-vsocket-gcp-ha-ncc-mesh"
+  source = "../terraform-cato-vsocket-gcp-ha-ncc-mesh"
 
   token      = var.token
   account_id = var.account_id
@@ -148,7 +151,7 @@ Without vSocket BGP advertisements (automatic or manual), no routes propagate fr
 
 ```hcl
 module "vsocket_gcp_ha_ncc" {
-  source = "../../../../../terraform-cato-vsocket-gcp-ha-ncc-mesh"
+  source = "../terraform-cato-vsocket-gcp-ha-ncc-mesh"
 
   # ... base + NCC configuration ...
 
@@ -194,7 +197,7 @@ module "vsocket_gcp_ha_ncc" {
 
 ```hcl
 module "vsocket_gcp_ha_ncc" {
-  source = "../terraform-cato-vsocket-gcp-ha-ncc"
+  source = "../terraform-cato-vsocket-gcp-ha-ncc-mesh"
 
   # ... base + NCC configuration ...
   ha           = false
@@ -248,13 +251,14 @@ This eliminates the NCC route priority concern (no competing VPC spoke routes be
 |------|-------------|---------|
 | `enable_cloud_router` | Create a Cloud Router in the LAN VPC. | `false` |
 | `ha` | Deploy in HA mode (`true`) or non-HA single vSocket (`false`). | `true` |
+| `assign_secondary_on_create` | Assign the secondary in the Cato site create call. Set false to reuse an existing assignment. | `true` |
 | `cloud_router_name` | Name of the Cloud Router. | `"{site_name}-lan-router"` |
 | `cloud_router_asn` | Cloud Router BGP ASN. | `64520` |
 | `cloud_router_advertised_ip_ranges` | IP ranges to advertise to BGP peers (list of `{range, description}`). | `[]` |
 | `enable_bgp` | Enable BGP peering with vSocket via Router Appliance. Requires `enable_cloud_router`. | `false` |
 | `cato_bgp_asn` | Cato vSocket BGP ASN. | `64515` |
 | `cloud_router_bgp_interface_ip_primary` | Cloud Router primary BGP interface IP (in LAN subnet). | — |
-| `cloud_router_bgp_interface_ip_secondary` | Cloud Router secondary BGP interface IP (HA). | `null` |
+| `cloud_router_bgp_interface_ip_secondary` | Redundant Cloud Router BGP interface IP. When omitted, defaults to host 11 of the LAN subnet. | `null` |
 | `advertised_route_priority` | BGP route priority (lower = preferred). Secondary uses +100. | `100` |
 | `create_bgp_firewall_rule` | Create a firewall rule for BGP traffic. | `true` |
 

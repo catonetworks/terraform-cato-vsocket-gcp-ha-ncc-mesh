@@ -3,9 +3,10 @@
 # ------------------------------------------------------------------------------
 
 variable "token" {
-  description = "API token used to authenticate with the Cato Networks API."
+  description = "Legacy input. Configure authentication on the Cato provider."
   type        = string
   sensitive   = true
+  default     = null
 }
 
 variable "account_id" {
@@ -96,6 +97,12 @@ variable "secondary_zone" {
 
 variable "ha" {
   description = "Deploy vSocket in HA mode (primary+secondary). Set to false for non-HA (single vSocket)."
+  type        = bool
+  default     = true
+}
+
+variable "assign_secondary_on_create" {
+  description = "Assign both Cato serials during site creation. Set false to reuse an existing site with an already-assigned secondary and any required Cloud Router peering mode."
   type        = bool
   default     = true
 }
@@ -278,11 +285,11 @@ variable "routed_networks" {
 
 variable "upstream_bandwidth" {
   type    = string
-  default = "null"
+  default = null
 }
 variable "downstream_bandwidth" {
   type    = string
-  default = "null"
+  default = null
 }
 
 # ------------------------------------------------------------------------------

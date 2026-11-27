@@ -1,29 +1,6 @@
 # This file is maintained automatically by "terraform init".
 # Manual edits may be lost in future updates.
 
-provider "registry.terraform.io/catonetworks/cato" {
-  version     = "0.0.57"
-  constraints = "~> 0.0.46, 0.0.57"
-  hashes = [
-    "h1:KGoD9964XOKUF/osQRg6Kbsqubkwjg9FIVsVn/gLT5Q=",
-    "zh:0851aaf1888d035019df31ad9ca06c58e14777ec39e940c6eec04b8309174dc2",
-    "zh:1b40e6b750440aac4d2837f13a399240267e9ac6b5bf2692c366e3e83b639358",
-    "zh:22d06901ffc52ca04377eaa29764e10c2d0debe9425ae0da99d78f383747cc2a",
-    "zh:46559e22b02000f1ae0a9e78329d47fce416d6e70bdcb7df17dfdf41ab3d9140",
-    "zh:8096e29865e1bcba571e2d702ce1bf3602fb90b4e15d7bcdeb8df892c829695e",
-    "zh:87fc47eaac5fbd5cc7d5b7d68c9e32b91813900f17be6b1fe526d4e0d20d22f8",
-    "zh:890df766e9b839623b1f0437355032a3c006226a6c200cd911e15ee1a9014e9f",
-    "zh:a5f954399486ac4377829cd4f3a5d00457b5333df31118713ff17d6d4f70ef2f",
-    "zh:bd13f57e35e32918dd847675ea1a9d253911d544667d9d7ce6655bab8e7e8fe1",
-    "zh:c9123dd4d3bd21549bde303db9fbeed4056964bee27791164a0561e7d3b8b548",
-    "zh:ca283301331600bfe33592ba865a3a9e6141d4f98584f134e28e16efad58db50",
-    "zh:d68f5fd4c5521260462d3bdeb48f79e74349a9030a8f3eba422436f9ae13b1f4",
-    "zh:d9d6887140549491b9fac9ac897b004d21e3a3305a87654314582487109e1bb0",
-    "zh:dc63391c93ac63587e3b19ee44392cf3856167d5f9ce6769510a7b771177332c",
-    "zh:f7ea85109f6435d52063dd73e1f7ea888a78dfd0a86cee02e566e9a9f51ec3be",
-  ]
-}
-
 provider "registry.terraform.io/hashicorp/google" {
   version     = "7.31.0"
   constraints = "~> 7.4"

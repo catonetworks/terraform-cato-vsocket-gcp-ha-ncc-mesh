@@ -43,8 +43,8 @@ locals {
   cloud_router_name                                 = var.cloud_router_name != null ? var.cloud_router_name : "${var.site_name}-lan-router"
   lan_subnet_self_link                              = "projects/${local.security_project_id}/regions/${var.region}/subnetworks/${module.vsocket_gcp_ha.subnet_lan_name}"
   enable_redundant_router_interface                 = var.enable_cloud_router && var.enable_bgp
-  cloud_router_bgp_interface_ip_secondary_effective = coalesce(var.cloud_router_bgp_interface_ip_secondary, cidrhost(var.subnet_lan_cidr, 11))
-  enable_secondary_bgp                              = var.ha && var.enable_cloud_router && var.enable_bgp && var.cloud_router_bgp_interface_ip_secondary != null
+  cloud_router_bgp_interface_ip_secondary_effective = var.cloud_router_bgp_interface_ip_secondary == null ? cidrhost(var.subnet_lan_cidr, 11) : var.cloud_router_bgp_interface_ip_secondary
+  enable_secondary_bgp                              = var.ha && local.enable_redundant_router_interface
 
   primary_vm_self_link = (
     var.enable_bgp && var.primary_zone != null
