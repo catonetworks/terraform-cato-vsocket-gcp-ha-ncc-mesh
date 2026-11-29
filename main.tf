@@ -3,7 +3,7 @@
 # ------------------------------------------------------------------------------
 module "vsocket_gcp_ha" {
   # Terraform requires module sources to be literal values.
-  source = "git::https://github.com/catonetworks/terraform-cato-vsocket-gcp-ha.git?ref=ee4cd288085ea23bfc8bcb3012cee111021c0cfb"
+  source = "git::https://github.com/catonetworks/terraform-cato-vsocket-gcp-ha.git?ref=e62af23f1f85182dc8b45d35ac44d630b3755b8d"
 
   token      = var.token
   account_id = var.account_id
