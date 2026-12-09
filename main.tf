@@ -3,7 +3,7 @@
 # ------------------------------------------------------------------------------
 module "vsocket_gcp_ha" {
   # Terraform requires module sources to be literal values.
-  source = "git::https://github.com/catonetworks/terraform-cato-vsocket-gcp-ha.git?ref=e62af23f1f85182dc8b45d35ac44d630b3755b8d"
+  source = "git::https://github.com/catonetworks/terraform-cato-vsocket-gcp-ha.git?ref=dbbe1c9fba44fbd3d59167c3e9978060932f0717"
 
   token      = var.token
   account_id = var.account_id
@@ -285,6 +285,36 @@ resource "google_compute_router_peer" "secondary" {
   depends_on = [google_network_connectivity_spoke.router_appliance]
 }
 
+# Pair each router appliance with both Cloud Router interfaces in HA mode.
+resource "google_compute_router_peer" "cross" {
+  for_each = local.enable_secondary_bgp ? {
+    "primary-to-secondary" = {
+      interface = google_compute_router_interface.primary[0].name
+      instance  = local.secondary_vm_self_link
+      peer_ip   = var.lan_network_ip_secondary
+      priority  = var.advertised_route_priority + 100
+    }
+    "secondary-to-primary" = {
+      interface = google_compute_router_interface.secondary[0].name
+      instance  = local.primary_vm_self_link
+      peer_ip   = var.lan_network_ip_primary
+      priority  = var.advertised_route_priority
+    }
+  } : {}
+
+  name                      = "${substr(local.cloud_router_name, 0, 42)}-${each.key}"
+  router                    = google_compute_router.lan_router[0].name
+  region                    = var.region
+  project                   = local.security_project_id
+  interface                 = each.value.interface
+  router_appliance_instance = each.value.instance
+  peer_ip_address           = each.value.peer_ip
+  peer_asn                  = var.cato_bgp_asn
+  advertised_route_priority = each.value.priority
+
+  depends_on = [google_network_connectivity_spoke.router_appliance, google_compute_router_interface.secondary]
+}
+
 # --- Firewall rule for BGP traffic ---
 
 resource "google_compute_firewall" "allow_bgp" {
@@ -333,7 +363,7 @@ resource "cato_bgp_peer" "primary" {
     ignore_changes = [bfd_settings]
   }
 
-  depends_on = [google_compute_router_peer.primary]
+  depends_on = [google_compute_router_peer.primary, google_compute_router_peer.cross]
 }
 
 resource "cato_bgp_peer" "secondary" {
@@ -358,5 +388,5 @@ resource "cato_bgp_peer" "secondary" {
     ignore_changes = [bfd_settings]
   }
 
-  depends_on = [google_compute_router_peer.secondary]
+  depends_on = [google_compute_router_peer.secondary, google_compute_router_peer.cross]
 }

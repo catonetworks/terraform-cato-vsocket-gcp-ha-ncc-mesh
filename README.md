@@ -22,14 +22,21 @@ Use this module instead of the vSocket HA module when you want NCC and SASE (cli
 
 By default, deployments are **HA** (`ha = true`). To deploy a single vSocket, set `ha = false` and omit secondary IP and zone inputs. The base module blocks changes to `ha` for an existing site in either direction. Deploy a separate site with the desired topology to switch modes.
 
-On new HA sites with provider-managed serial assignment, enabling both `enable_cloud_router` and `enable_bgp` also enables Cloud Router peering in Cato through the base module. The wrapper configures primary peering on both sides by default. For HA, set `cloud_router_bgp_interface_ip_secondary` to an unused LAN address to enable secondary vSocket peering. When the input is omitted, the redundant Google Cloud Router interface uses host 11 of the LAN subnet and only the primary vSocket peers. The registered HA vSockets must run [Socket v27 or later](https://knowledge.catonetworks.com/docs/product-updates-october-19-2026).
+On new HA sites with provider-managed serial assignment, enabling both `enable_cloud_router` and `enable_bgp` also enables Cloud Router peering in Cato through the base module. Set `cloud_router_bgp_interface_ip_secondary` to an unused LAN address to configure four Google BGP sessions, one from each Cloud Router interface to each vSocket. Cato configures two site-level neighbors, one for each Cloud Router IP. Check both sessions from the active vSocket and verify that the other vSocket takes over on failover. When the input is omitted, the redundant Google Cloud Router interface uses host 11 of the LAN subnet and only the primary vSocket peers.
+
+For a fresh deployment, pass the exact, approved GCP v28 image to `boot_disk_image` to boot both VMs from v28. Keep the configured image when upgrading an existing deployment unless the plan's disk and VM replacements are intended. See the [Cato GCP HA guide](https://knowledge.catonetworks.com/docs/configuring-high-availability-ha-for-gcp-vsocket-sites-using-terraform) for firmware requirements and the [Google Router Appliance guide](https://docs.cloud.google.com/network-connectivity/docs/network-connectivity-center/how-to/creating-router-appliances) for the four-peer topology.
 
 When upgrading an MVP HA deployment with both serials already assigned, keep `ha = true`, set `assign_secondary_on_create = false`, and preserve the existing LAN and load balancer addresses. If the existing setup uses BGP, the site must already have the required Cloud Router mode configured in Cato. Keep `assign_secondary_on_create = true` for sites created with provider-managed assignment. Review the plan before applying, since changes to the redundant interface can affect existing BGP sessions.
 
 
-### Example (aligned with `vsocket-ha-ncc-router-bgp`)
+### Fresh HA deployment with four BGP sessions
 
 ```hcl
+variable "vsocket_v28_image" {
+  type        = string
+  description = "Approved v28 boot image in projects/PROJECT/global/images/IMAGE_NAME format"
+}
+
 module "vsocket_gcp_ha_ncc" {
   source = "../terraform-cato-vsocket-gcp-ha-ncc-mesh"
 
@@ -41,16 +48,20 @@ module "vsocket_gcp_ha_ncc" {
   site_description = "Security project vSocket with NCC + Cloud Router + BGP"
   region           = "europe-west1"
   primary_zone     = "europe-west1-b"
-  ha               = false
+  secondary_zone   = "europe-west1-c"
+  ha               = true
+  boot_disk_image  = var.vsocket_v28_image
 
-  subnet_mgmt_cidr = "10.3.1.0/24"
+  subnet_mgmt_cidr = "10.4.1.0/24"
   subnet_wan_cidr  = "10.4.2.8/29"
   subnet_lan_cidr  = "10.4.3.0/24"
 
-  mgmt_network_ip_primary = "10.4.1.4"
-  wan_network_ip_primary  = "10.4.2.10"
-  lan_network_ip_primary  = "10.4.3.4"
-  # secondary_* and load_balancer_ip are optional in non-HA
+  mgmt_network_ip_primary   = "10.4.1.4"
+  mgmt_network_ip_secondary = "10.4.1.5"
+  wan_network_ip_primary    = "10.4.2.10"
+  wan_network_ip_secondary  = "10.4.2.11"
+  lan_network_ip_primary    = "10.4.3.4"
+  lan_network_ip_secondary  = "10.4.3.5"
 
   # NCC: STAR topology forces spoke-to-spoke through center/vSocket path
   ncc_spoke_isolation = true
@@ -72,7 +83,8 @@ module "vsocket_gcp_ha_ncc" {
   enable_bgp                            = true
   cloud_router_asn                      = 64520
   cato_bgp_asn                          = 64515
-  cloud_router_bgp_interface_ip_primary = "10.4.3.10"
+  cloud_router_bgp_interface_ip_primary   = "10.4.3.10"
+  cloud_router_bgp_interface_ip_secondary = "10.4.3.11"
 
   # Cato-side BGP advertisements (required for inspected inter-spoke path)
   cato_bgp_peer_advertise_default_route = true
