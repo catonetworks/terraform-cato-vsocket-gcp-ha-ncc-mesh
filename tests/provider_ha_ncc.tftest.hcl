@@ -55,7 +55,7 @@ run "ha_bgp_with_four_sessions" {
   state_key = "ha-bgp-secondary-peer"
 
   variables {
-    boot_disk_image                         = "projects/test-images/global/images/test-vsocket-image-v28-0-1"
+    boot_disk_image                         = "projects/test-images/global/images/test-vsocket-boot-image"
     cloud_router_bgp_interface_ip_secondary = "10.1.3.12"
   }
 

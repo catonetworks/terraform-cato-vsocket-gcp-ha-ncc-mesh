@@ -24,7 +24,7 @@ By default, deployments are **HA** (`ha = true`). To deploy a single vSocket, se
 
 On new HA sites with provider-managed serial assignment, enabling both `enable_cloud_router` and `enable_bgp` also enables Cloud Router peering in Cato through the base module. Set `cloud_router_bgp_interface_ip_secondary` to an unused LAN address to configure four Google BGP sessions, one from each Cloud Router interface to each vSocket. Cato configures two site-level neighbors, one for each Cloud Router IP. Check both sessions from the active vSocket and verify that the other vSocket takes over on failover. When the input is omitted, the redundant Google Cloud Router interface uses host 11 of the LAN subnet and only the primary vSocket peers.
 
-For a fresh deployment, pass the exact, approved GCP v28 image to `boot_disk_image` to boot both VMs from v28. Keep the configured image when upgrading an existing deployment unless the plan's disk and VM replacements are intended. See the [Cato GCP HA guide](https://knowledge.catonetworks.com/docs/configuring-high-availability-ha-for-gcp-vsocket-sites-using-terraform) for firmware requirements and the [Google Router Appliance guide](https://docs.cloud.google.com/network-connectivity/docs/network-connectivity-center/how-to/creating-router-appliances) for the four-peer topology.
+For a fresh deployment, set `boot_disk_image` to the exact GCP image approved for the features you enable. Keep the configured image when upgrading an existing deployment unless the plan's disk and VM replacements are intended. See the [Cato GCP HA guide](https://knowledge.catonetworks.com/docs/configuring-high-availability-ha-for-gcp-vsocket-sites-using-terraform) for firmware requirements and the [Google Router Appliance guide](https://docs.cloud.google.com/network-connectivity/docs/network-connectivity-center/how-to/creating-router-appliances) for the four-peer topology.
 
 When upgrading an MVP HA deployment with both serials already assigned, keep `ha = true`, set `assign_secondary_on_create = false`, and preserve the existing LAN and load balancer addresses. If the existing setup uses BGP, the site must already have the required Cloud Router mode configured in Cato. Keep `assign_secondary_on_create = true` for sites created with provider-managed assignment. Review the plan before applying, since changes to the redundant interface can affect existing BGP sessions.
 
@@ -32,9 +32,9 @@ When upgrading an MVP HA deployment with both serials already assigned, keep `ha
 ### Fresh HA deployment with four BGP sessions
 
 ```hcl
-variable "vsocket_v28_image" {
+variable "vsocket_boot_disk_image" {
   type        = string
-  description = "Approved v28 boot image in projects/PROJECT/global/images/IMAGE_NAME format"
+  description = "Approved vSocket boot image in projects/PROJECT/global/images/IMAGE_NAME format"
 }
 
 module "vsocket_gcp_ha_ncc" {
@@ -50,7 +50,7 @@ module "vsocket_gcp_ha_ncc" {
   primary_zone     = "europe-west1-b"
   secondary_zone   = "europe-west1-c"
   ha               = true
-  boot_disk_image  = var.vsocket_v28_image
+  boot_disk_image  = var.vsocket_boot_disk_image
 
   subnet_mgmt_cidr = "10.4.1.0/24"
   subnet_wan_cidr  = "10.4.2.8/29"
